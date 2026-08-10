@@ -160,7 +160,21 @@ func resolveHostnames(ctx context.Context, hosts []string, cfg *Config) ([]IPInf
 					if !ok {
 						return
 					}
-					ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+					var ips []netip.Addr
+					var err error
+					// 对标 Windows nslookup 行为模式：初始 timeout 2s，重试 1 次 (超时 4s)，共 2 次尝试
+					timeouts := [...]time.Duration{2 * time.Second, 4 * time.Second}
+					for _, timeout := range timeouts {
+						if ctx.Err() != nil {
+							break
+						}
+						resolveCtx, cancel := context.WithTimeout(ctx, timeout)
+						ips, err = net.DefaultResolver.LookupNetIP(resolveCtx, "ip", host)
+						cancel()
+						if err == nil {
+							break
+						}
+					}
 					if err != nil {
 						continue
 					}

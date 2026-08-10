@@ -44,13 +44,10 @@ func pinnedTransport(targetIP string, port int, serverName string, timeout time.
 	}
 }
 
-func doPinnedGET(ctx context.Context, targetIP string, port int, rawURL string, hostOverride string, timeout time.Duration, userAgent string) (*http.Response, error) {
+func doPinnedGET(ctx context.Context, targetIP string, port int, rawURL string, timeout time.Duration, userAgent string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
-	}
-	if hostOverride != "" {
-		req.Host = hostOverride
 	}
 	if userAgent != "" {
 		req.Header.Set("User-Agent", userAgent)

@@ -89,7 +89,7 @@ func validSingle(ctx context.Context, info IPInfo, cfg *Config) (IPInfo, bool) {
 	resp, err := retryRequest(ctx, cfg.Valid.MaxRetry, cfg.Valid.RetryFactor, func() (*http.Response, error) {
 		reqCtx, reqCancel := context.WithTimeout(ctx, durationSeconds(cfg.Valid.Timeout))
 		defer reqCancel()
-		return doPinnedGET(reqCtx, info.IP, info.Port, traceURL, cfg.Valid.HostName, durationSeconds(cfg.Valid.Timeout), ua)
+		return doPinnedGET(reqCtx, info.IP, info.Port, traceURL, durationSeconds(cfg.Valid.Timeout), ua)
 	})
 	if err != nil {
 		if cfg.Valid.PrintErr {
@@ -124,15 +124,11 @@ func validSingle(ctx context.Context, info IPInfo, cfg *Config) (IPInfo, bool) {
 		if ctx.Err() != nil {
 			return info, false
 		}
-		fileHost, _, err := parseURLParts(cfg.Valid.FileURL)
-		if err != nil {
-			return info, false
-		}
 		fileUA := chooseUserAgent(cfg.Valid.UserAgent)
 		fileResp, err := retryRequest(ctx, cfg.Valid.MaxRetry, cfg.Valid.RetryFactor, func() (*http.Response, error) {
 			reqCtx, reqCancel := context.WithTimeout(ctx, durationSeconds(cfg.Valid.Timeout))
 			defer reqCancel()
-			return doPinnedGET(reqCtx, info.IP, info.Port, cfg.Valid.FileURL, fileHost, durationSeconds(cfg.Valid.Timeout), fileUA)
+			return doPinnedGET(reqCtx, info.IP, info.Port, cfg.Valid.FileURL, durationSeconds(cfg.Valid.Timeout), fileUA)
 		})
 		if err != nil {
 			if cfg.Valid.PrintErr {

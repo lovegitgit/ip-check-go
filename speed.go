@@ -65,7 +65,7 @@ func speedSingle(ctx context.Context, info IPInfo, cfg *Config) IPInfo {
 	go func() {
 		defer downloadDone.Store(true)
 		resp, err := retryRequest(reqCtx, cfg.Speed.MaxRetry, cfg.Speed.RetryFactor, func() (*http.Response, error) {
-			return doPinnedGET(reqCtx, info.IP, info.Port, cfg.Speed.URL, "", timeout, ua)
+			return doPinnedGET(reqCtx, info.IP, info.Port, cfg.Speed.URL, timeout, ua)
 		})
 		if err != nil {
 			if reqCtx.Err() == nil {

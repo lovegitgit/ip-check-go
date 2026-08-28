@@ -28,7 +28,8 @@ func (b *transportBody) Close() error {
 func pinnedTransport(targetIP string, port int, serverName string, timeout time.Duration) *http.Transport {
 	dialer := &net.Dialer{Timeout: timeout}
 	return &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
+		// Pinned IP tests must dial the target directly; never use system proxy.
+		Proxy: nil,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, network, net.JoinHostPort(targetIP, fmt.Sprint(port)))
 		},
@@ -98,8 +99,6 @@ func newTimeoutHTTPClient(proxy string, timeout time.Duration) (*http.Client, er
 			return nil, err
 		}
 		transport.Proxy = http.ProxyURL(pu)
-	} else {
-		transport.Proxy = http.ProxyFromEnvironment
 	}
 	return &http.Client{
 		Transport: transport,

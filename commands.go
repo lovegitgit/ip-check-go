@@ -57,6 +57,7 @@ func RunIPCheck(ctx context.Context, args []string) error {
 		fastCheck        bool
 		speed            int
 		avgSpeed         int
+		minRTT           float64
 		rtt              int
 		loss             int
 		configPath       string
@@ -114,6 +115,8 @@ func RunIPCheck(ctx context.Context, args []string) error {
 	fs.IntVar(&speed, "speed", 0, "期望ip的最低网速(kB/s)")
 	fs.IntVar(&avgSpeed, "as", 0, "期望ip的最低平均网速(kB/s)")
 	fs.IntVar(&avgSpeed, "avg_speed", 0, "期望ip的最低平均网速(kB/s)")
+	fs.Float64Var(&minRTT, "mr", -1, "期望的最小rtt(ms)")
+	fs.Float64Var(&minRTT, "min_rtt", -1, "期望的最小rtt(ms)")
 	fs.IntVar(&rtt, "r", 0, "期望的最大rtt(ms)")
 	fs.IntVar(&rtt, "rtt", 0, "期望的最大rtt(ms)")
 	fs.IntVar(&loss, "l", -1, "期望的最大丢包率")
@@ -207,6 +210,9 @@ func RunIPCheck(ctx context.Context, args []string) error {
 	cfg.NoSave = noSave
 	if host != "" {
 		cfg.Valid.HostName = host
+	}
+	if minRTT >= 0 {
+		cfg.RTT.MinRTT = minRTT
 	}
 	if rtt > 0 {
 		cfg.RTT.MaxRTT = float64(rtt)
@@ -311,6 +317,9 @@ func RunIPCheck(ctx context.Context, args []string) error {
 	}
 	consolePrint(fmt.Sprintf("测试端口为: %d", cfg.IPPort))
 	consolePrint(fmt.Sprintf("可用性测试文件检测开关为: %s", pyBool(cfg.Valid.FileCheck)))
+	if cfg.RTT.MinRTT > 0 {
+		consolePrint(fmt.Sprintf("期望最小rtt 为: %s ms", pyFloat(cfg.RTT.MinRTT)))
+	}
 	consolePrint(fmt.Sprintf("期望最大rtt 为: %s ms", pyFloat(cfg.RTT.MaxRTT)))
 	consolePrint(fmt.Sprintf("期望网速为: %d kB/s", cfg.Speed.DownloadSpeed))
 	consolePrint(fmt.Sprintf("期望平均网速为: %d kB/s", cfg.Speed.AvgDownloadSpeed))
@@ -1296,6 +1305,7 @@ func ipCheckArgSpec() argSpec {
 		"-f": argBool, "--fast_check": argBool,
 		"-s": argSingle, "--speed": argSingle,
 		"-as": argSingle, "--avg_speed": argSingle,
+		"-mr": argSingle, "--min_rtt": argSingle,
 		"-r": argSingle, "--rtt": argSingle,
 		"-l": argSingle, "--loss": argSingle,
 		"-c": argSingle, "--config": argSingle,

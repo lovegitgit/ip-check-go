@@ -33,6 +33,7 @@ func defaultConfig() *Config {
 	cfg.RTT.Interval = 0.5
 	cfg.RTT.ThreadNum = 32
 	cfg.RTT.Timeout = 0.5
+	cfg.RTT.MinRTT = 1.0
 	cfg.RTT.MaxRTT = 300
 	cfg.RTT.TestCount = 10
 	cfg.RTT.MaxLoss = 100
@@ -83,6 +84,7 @@ func loadConfig(path string) (*Config, error) {
 	cfg.RTT.Interval = floatValue(rtt, "interval", cfg.RTT.Interval)
 	cfg.RTT.ThreadNum = intValue(rtt, "thread_num", cfg.RTT.ThreadNum)
 	cfg.RTT.Timeout = floatValue(rtt, "timeout", cfg.RTT.Timeout)
+	cfg.RTT.MinRTT = floatValue(rtt, "min_rtt", cfg.RTT.MinRTT)
 	cfg.RTT.MaxRTT = floatValue(rtt, "max_rtt", cfg.RTT.MaxRTT)
 	cfg.RTT.TestCount = intValue(rtt, "test_count", cfg.RTT.TestCount)
 	cfg.RTT.MaxLoss = floatValue(rtt, "max_loss", cfg.RTT.MaxLoss)

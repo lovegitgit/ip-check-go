@@ -134,6 +134,12 @@ func tcpPing(ctx context.Context, info IPInfo, cfg *Config) IPInfo {
 		} else {
 			_ = conn.Close()
 			elapsed := float64(time.Since(start)) / float64(time.Millisecond)
+			if cfg.RTT.MinRTT > 0 && elapsed < cfg.RTT.MinRTT {
+				if cfg.RTT.PrintErr {
+					consolePrint(fmt.Sprintf("rtt test for %s returns %.2f ms < min_rtt %.2f ms", info.simpleInfo(), elapsed, cfg.RTT.MinRTT))
+				}
+				return info
+			}
 			sumRTT += elapsed
 			packetsSent++
 		}

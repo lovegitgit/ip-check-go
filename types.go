@@ -63,6 +63,7 @@ type Config struct {
 		Interval     float64
 		ThreadNum    int
 		Timeout      float64
+		MinRTT       float64
 		MaxRTT       float64
 		TestCount    int
 		MaxLoss      float64

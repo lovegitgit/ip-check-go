@@ -65,7 +65,7 @@ func speedSingle(ctx context.Context, info IPInfo, cfg *Config) IPInfo {
 	go func() {
 		defer downloadDone.Store(true)
 		resp, err := retryRequest(reqCtx, cfg.Speed.MaxRetry, cfg.Speed.RetryFactor, func() (*http.Response, error) {
-			return doPinnedGET(reqCtx, info.IP, info.Port, cfg.Speed.URL, timeout, ua)
+			return doPinnedStreamGET(reqCtx, info.IP, info.Port, cfg.Speed.URL, timeout, ua)
 		})
 		if err != nil {
 			if reqCtx.Err() == nil {
@@ -78,7 +78,7 @@ func speedSingle(ctx context.Context, info IPInfo, cfg *Config) IPInfo {
 		}
 		defer resp.Body.Close()
 
-		buf := make([]byte, 16*1024)
+		buf := make([]byte, 64*1024)
 		for {
 			n, err := resp.Body.Read(buf)
 			if n > 0 {
@@ -118,29 +118,43 @@ func speedSingle(ctx context.Context, info IPInfo, cfg *Config) IPInfo {
 			return finalize()
 		case <-ticker.C:
 			end := time.Now()
-			if end.Sub(start) >= 900*time.Millisecond {
-				curSize := size.Load()
-				if curSize == 0 {
+			curSize := size.Load()
+			if curSize == 0 {
+				if end.Sub(start) >= 900*time.Millisecond {
 					if cfg.Speed.FastCheck && end.Sub(originalStart) > durationSeconds(cfg.Speed.DownloadTime*0.5) {
 						cancel()
 						return finalize()
 					}
 					start = end
-					continue
 				}
+				if downloadDone.Load() {
+					return finalize()
+				}
+				continue
+			}
 
-				realStartUnix := startedAt.Load()
-				if realStartUnix == 0 {
-					continue
+			realStartUnix := startedAt.Load()
+			if realStartUnix == 0 {
+				if downloadDone.Load() {
+					return finalize()
 				}
-				realStart := time.Unix(0, realStartUnix)
-				if end.Sub(realStart) < 100*time.Millisecond {
-					continue
-				}
+				continue
+			}
+			realStart := time.Unix(0, realStartUnix)
+			if oldSize == 0 && start.Before(realStart) {
+				start = realStart
+			}
 
+			if end.Sub(start) >= 900*time.Millisecond {
 				freezeEnd := end
 				freezeSize := curSize
 				speedNow := int(float64(freezeSize-oldSize) / freezeEnd.Sub(start).Seconds() / 1024)
+				if oldSize > 0 && info.AvgSpeed > 0 && speedNow < info.AvgSpeed/3 &&
+					!downloadDone.Load() &&
+					freezeEnd.Sub(start) < 1800*time.Millisecond &&
+					freezeEnd.Sub(realStart) < durationSeconds(cfg.Speed.DownloadTime) {
+					continue
+				}
 				avgSpeed := speedNow
 				if freezeEnd.Sub(realStart) > 900*time.Millisecond {
 					avgSpeed = int(float64(freezeSize) / freezeEnd.Sub(realStart).Seconds() / 1024)

@@ -1,6 +1,7 @@
 package ipcheck
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -25,13 +26,29 @@ func (b *transportBody) Close() error {
 	return err
 }
 
-func pinnedTransport(targetIP string, port int, serverName string, timeout time.Duration) *http.Transport {
+type bufferedConn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (c *bufferedConn) Read(p []byte) (int, error) {
+	return c.r.Read(p)
+}
+
+func pinnedTransport(targetIP string, port int, serverName string, timeout time.Duration, largeBuffer bool) *http.Transport {
 	dialer := &net.Dialer{Timeout: timeout}
-	return &http.Transport{
+	transport := &http.Transport{
 		// Pinned IP tests must dial the target directly; never use system proxy.
 		Proxy: nil,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return dialer.DialContext(ctx, network, net.JoinHostPort(targetIP, fmt.Sprint(port)))
+			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(targetIP, fmt.Sprint(port)))
+			if err != nil || !largeBuffer {
+				return conn, err
+			}
+			return &bufferedConn{
+				Conn: conn,
+				r:    bufio.NewReaderSize(conn, 256*1024),
+			}, nil
 		},
 		TLSClientConfig: &tls.Config{
 			ServerName:         serverName,
@@ -43,9 +60,21 @@ func pinnedTransport(targetIP string, port int, serverName string, timeout time.
 		ResponseHeaderTimeout: timeout,
 		ForceAttemptHTTP2:     false,
 	}
+	if largeBuffer {
+		transport.ReadBufferSize = 64 * 1024
+	}
+	return transport
 }
 
 func doPinnedGET(ctx context.Context, targetIP string, port int, rawURL string, timeout time.Duration, userAgent string) (*http.Response, error) {
+	return doPinnedRequest(ctx, targetIP, port, rawURL, timeout, userAgent, false)
+}
+
+func doPinnedStreamGET(ctx context.Context, targetIP string, port int, rawURL string, timeout time.Duration, userAgent string) (*http.Response, error) {
+	return doPinnedRequest(ctx, targetIP, port, rawURL, timeout, userAgent, true)
+}
+
+func doPinnedRequest(ctx context.Context, targetIP string, port int, rawURL string, timeout time.Duration, userAgent string, largeBuffer bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
@@ -53,7 +82,7 @@ func doPinnedGET(ctx context.Context, targetIP string, port int, rawURL string, 
 	if userAgent != "" {
 		req.Header.Set("User-Agent", userAgent)
 	}
-	transport := pinnedTransport(targetIP, port, req.URL.Hostname(), timeout)
+	transport := pinnedTransport(targetIP, port, req.URL.Hostname(), timeout, largeBuffer)
 	client := &http.Client{
 		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
